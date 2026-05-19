@@ -1,0 +1,21 @@
+.env
+.env.*
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.log
+*.lock
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+.idea/
+.vscode/
+
+# Old runtime artefacts that should never be committed
+*_err.txt
+*_out.txt
+*.bak
+bot.lock
+research_trades.db
