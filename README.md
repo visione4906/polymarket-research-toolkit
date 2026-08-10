@@ -96,6 +96,24 @@ python example.py
 
 ---
 
+## Verify it works
+
+This one needs live market data, so there is no offline smoke test to run. The
+contract is:
+
+```bash
+pip install -r requirements.txt
+python example.py
+```
+
+What should happen: scan, signal and trade activity prints to stdout, and every
+trade is written to `research_trades.db` (SQLite, same directory). Capital and
+peak are persisted, so stopping with Ctrl+C and restarting resumes rather than
+starting over. If `research_trades.db` is not created on the first scan, the
+database layer is not wired up.
+
+Nothing here places a real order. It is paper trading against live prices.
+
 ## What is NOT in this repo
 
 Deliberately excluded:
