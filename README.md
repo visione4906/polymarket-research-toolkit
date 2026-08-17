@@ -19,7 +19,7 @@ The code in this repo:
 - Maintains live orderbooks for each contract via Polymarket's WebSocket
 - Computes an edge signal using a Brownian-motion z-score model on the CEX momentum
 - Sizes positions via fractional Kelly with multiple safety caps (max position, max total exposure, loss-streak penalty, volatility-spike guard, daily loss limit, peak-drawdown kill switch)
-- Records every signal scan and simulated trade to SQLite for later analysis
+- Persists every simulated trade to SQLite along with the signal that produced it (edge, confidence, model probability, market probability), plus periodic portfolio snapshots. Signals that the filters reject are logged to stdout and not stored
 
 **The orchestration entry point that ties these together into a running bot is not included** — this toolkit ships the *modules* (price feed, edge detector, risk manager, paper trader, orderbook handler, Polymarket client, persistence layer) and a small example script (`example.py`) showing how to wire them together for offline study.
 
@@ -47,7 +47,7 @@ I built this to explore prediction-market efficiency on my own time. The interes
 | `edge_detector.py` | Brownian-motion z-score model. Combines CEX momentum, time-to-expiry, current Polymarket implied probability, and orderbook imbalance into a single edge + confidence score. |
 | `risk_manager.py` | Kelly sizing (fractional, capped). Daily P&L tracking, peak drawdown, kill switches, loss-streak penalty mode, total exposure cap. |
 | `paper_trader.py` | Simulated trade lifecycle: open position, monitor for early-exit, settle at expiry. All trades persisted to SQLite. |
-| `database.py` | SQLite persistence — trades, scan snapshots, single-row bot state. Schema includes `mode` column so future extensions can add modes (live, dry-run, replay) without migration. |
+| `database.py` | SQLite persistence: a `trades` row per simulated trade (carrying the signal that produced it), periodic portfolio `snapshots` (equity, peak, drawdown, daily P&L, win rate), and a single-row `bot_state`. Schema includes `mode` column so future extensions can add modes (live, dry-run, replay) without migration. |
 | `example.py` | Minimal example wiring price_feed + edge_detector + risk_manager + paper_trader. Run as `python example.py` to see the loop. |
 
 ---
@@ -87,32 +87,29 @@ The `trades` table has a `mode TEXT NOT NULL` field. Currently always `"PAPER"`.
 
 ## Running
 
-```bash
-pip install -r requirements.txt
-python example.py
-```
-
-`example.py` is a minimal driver that wires the modules together. It runs in paper mode, prints scan results to stdout, and writes trades to `research_trades.db`. Adjust `config.py` to your own risk preferences before running.
-
----
-
-## Verify it works
-
-This one needs live market data, so there is no offline smoke test to run. The
-contract is:
+This repo ships the **modules**, not a maintained bot. `price_feed`,
+`orderbook_feed`, `edge_detector`, `risk_manager`, `paper_trader`,
+`polymarket_client` and `database` are each usable on their own, and
+`risk_manager.py` and `edge_detector.py` are the two worth reading first.
 
 ```bash
 pip install -r requirements.txt
-python example.py
 ```
 
-What should happen: scan, signal and trade activity prints to stdout, and every
-trade is written to `research_trades.db` (SQLite, same directory). Capital and
-peak are persisted, so stopping with Ctrl+C and restarting resumes rather than
-starting over. If `research_trades.db` is not created on the first scan, the
-database layer is not wired up.
+Adjust `config.py` to your own risk preferences before wiring anything together.
 
-Nothing here places a real order. It is paper trading against live prices.
+> **`example.py` does not currently run.** It was written against an earlier
+> version of the module API and has drifted: it imports `OrderbookFeed` where
+> the class is `OrderBookFeed` (`orderbook_feed.py:81`), and several of its
+> constructor and method calls no longer match the signatures they target.
+> Treat it as pseudocode showing the intended wiring order, not as a working
+> entry point. Fixing it properly needs a run against live market data, so it
+> is left visibly broken rather than quietly patched and claimed to work.
+
+There is no offline smoke test, because every path here needs live prices.
+
+Nothing in this repo places a real order. It is paper trading against live
+prices, and there is no order-placement code to disable.
 
 ## What is NOT in this repo
 
